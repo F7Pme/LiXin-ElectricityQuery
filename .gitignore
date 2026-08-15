@@ -2,3 +2,7 @@
 /.vs/
 /x64/
 /dist/
+/.gradle/
+/android/.gradle/
+/android/build/
+/android/app/build/

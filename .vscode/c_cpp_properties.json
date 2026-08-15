@@ -43,6 +43,7 @@
             "cppStandard": "c++20",
             "customConfigurationVariables": {
                 "outputDirectory": "dist/fastbuild-version",
+                "buildPlatform": "Windows",
                 "buildConfiguration": "FastBuild",
                 "buildTarget": "Build"
             }
@@ -71,6 +72,7 @@
             "cppStandard": "c++20",
             "customConfigurationVariables": {
                 "outputDirectory": "dist/fastbuild-version",
+                "buildPlatform": "Windows",
                 "buildConfiguration": "FastBuild",
                 "buildTarget": "Rebuild"
             }
@@ -99,6 +101,7 @@
             "cppStandard": "c++20",
             "customConfigurationVariables": {
                 "outputDirectory": "dist/production-version",
+                "buildPlatform": "Windows",
                 "buildConfiguration": "Production",
                 "buildTarget": "Build"
             }
@@ -127,6 +130,119 @@
             "cppStandard": "c++20",
             "customConfigurationVariables": {
                 "outputDirectory": "dist/production-version",
+                "buildPlatform": "Windows",
+                "buildConfiguration": "Production",
+                "buildTarget": "Rebuild"
+            }
+        },
+        {
+            "name": "Android FastBuild",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "__ANDROID__",
+                "ANDROID",
+                "_DEBUG"
+            ],
+            "compilerPath": "D:/Microsoft Visual Studio/Shared/Android/AndroidNDK/android-ndk-r27c/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe",
+            "compilerArgs": [
+                "--target=aarch64-linux-android26"
+            ],
+            "intelliSenseMode": "linux-clang-arm64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/android-fastbuild-version",
+                "buildPlatform": "Android",
+                "buildConfiguration": "FastBuild",
+                "buildTarget": "Build"
+            }
+        },
+        {
+            "name": "Android FastBuild (全量重新编译)",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "__ANDROID__",
+                "ANDROID",
+                "_DEBUG"
+            ],
+            "compilerPath": "D:/Microsoft Visual Studio/Shared/Android/AndroidNDK/android-ndk-r27c/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe",
+            "compilerArgs": [
+                "--target=aarch64-linux-android26"
+            ],
+            "intelliSenseMode": "linux-clang-arm64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/android-fastbuild-version",
+                "buildPlatform": "Android",
+                "buildConfiguration": "FastBuild",
+                "buildTarget": "Rebuild"
+            }
+        },
+        {
+            "name": "Android Production",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "__ANDROID__",
+                "ANDROID",
+                "NDEBUG"
+            ],
+            "compilerPath": "D:/Microsoft Visual Studio/Shared/Android/AndroidNDK/android-ndk-r27c/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe",
+            "compilerArgs": [
+                "--target=aarch64-linux-android26"
+            ],
+            "intelliSenseMode": "linux-clang-arm64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/android-production-version",
+                "buildPlatform": "Android",
+                "buildConfiguration": "Production",
+                "buildTarget": "Build"
+            }
+        },
+        {
+            "name": "Android Production (全量重新编译)",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "__ANDROID__",
+                "ANDROID",
+                "NDEBUG"
+            ],
+            "compilerPath": "D:/Microsoft Visual Studio/Shared/Android/AndroidNDK/android-ndk-r27c/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe",
+            "compilerArgs": [
+                "--target=aarch64-linux-android26"
+            ],
+            "intelliSenseMode": "linux-clang-arm64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/android-production-version",
+                "buildPlatform": "Android",
                 "buildConfiguration": "Production",
                 "buildTarget": "Rebuild"
             }
