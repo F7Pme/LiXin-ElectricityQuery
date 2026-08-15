@@ -2,11 +2,16 @@
 #include <jni.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
+#include <string>
+
+//-----2.项目头文件-----
+#include "room_mapping.h"
 
 namespace {
 
-//-----2.常量定义-----
+//-----3.常量定义-----
 constexpr jchar kElectricityLabel[] = {0x5269, 0x4F59, 0x7535, 0x91CF};
 constexpr jchar kElectricityUnit = 0x5EA6;
 constexpr jchar kValueContainer[] = {'<', 'd', 'i', 'v'};
@@ -26,7 +31,7 @@ struct ParseResult {
     std::size_t valueEnd;
 };
 
-//-----3.响应解析-----
+//-----4.响应解析-----
 [[nodiscard]] constexpr bool IsAsciiWhitespace(jchar character) noexcept {
     return character == ' ' || character == '\t' || character == '\r' || character == '\n';
 }
@@ -154,6 +159,14 @@ template <std::size_t PatternSize>
     return {ParseError::None, valueBeginPosition, valueEndPosition};
 }
 
+//-----5.异常处理-----
+void ThrowIllegalArgument(JNIEnv* environment, const char* message) {
+    jclass exceptionClass = environment->FindClass("java/lang/IllegalArgumentException");
+    if (exceptionClass != nullptr) {
+        environment->ThrowNew(exceptionClass, message);
+    }
+}
+
 void ThrowParseError(JNIEnv* environment, ParseError error) {
     const char* message = nullptr;
     switch (error) {
@@ -172,16 +185,57 @@ void ThrowParseError(JNIEnv* environment, ParseError error) {
     case ParseError::None:
         return;
     }
+    ThrowIllegalArgument(environment, message);
+}
 
-    jclass exceptionClass = environment->FindClass("java/lang/IllegalArgumentException");
-    if (exceptionClass != nullptr) {
-        environment->ThrowNew(exceptionClass, message);
+void ThrowResolveError(JNIEnv* environment, RoomMapping::ResolveError error) {
+    switch (error) {
+    case RoomMapping::ResolveError::InvalidBuilding:
+        ThrowIllegalArgument(environment, "新苑楼号必须是1至6");
+        break;
+    case RoomMapping::ResolveError::InvalidRoomNumber:
+        ThrowIllegalArgument(environment, "房间号必须是不含前导零的正整数");
+        break;
+    case RoomMapping::ResolveError::RoomNotFound:
+        ThrowIllegalArgument(environment, "该楼栋中不存在此房间");
+        break;
+    case RoomMapping::ResolveError::None:
+        break;
     }
 }
 
 }
 
-//-----4.JNI接口-----
+//-----6.JNI接口-----
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_lixin_electricityquery_MainActivity_createRequestPath(
+    JNIEnv* environment,
+    jclass,
+    jint buildingNumber,
+    jstring roomNumber) {
+    if (roomNumber == nullptr) {
+        ThrowResolveError(environment, RoomMapping::ResolveError::InvalidRoomNumber);
+        return nullptr;
+    }
+
+    const char* roomNumberCharacters = environment->GetStringUTFChars(roomNumber, nullptr);
+    if (roomNumberCharacters == nullptr) {
+        return nullptr;
+    }
+
+    RoomMapping::RoomQuery roomQuery;
+    const auto error = RoomMapping::ResolveRoom(
+        static_cast<std::uint32_t>(buildingNumber), roomNumberCharacters, roomQuery);
+    environment->ReleaseStringUTFChars(roomNumber, roomNumberCharacters);
+    if (error != RoomMapping::ResolveError::None) {
+        ThrowResolveError(environment, error);
+        return nullptr;
+    }
+
+    const std::string requestPath = RoomMapping::BuildRequestPath(roomQuery);
+    return environment->NewStringUTF(requestPath.c_str());
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_lixin_electricityquery_MainActivity_extractElectricity(
     JNIEnv* environment,

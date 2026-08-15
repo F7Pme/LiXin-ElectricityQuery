@@ -5,6 +5,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <iomanip>
 #include <iostream>
 #include <stdexcept>
@@ -12,17 +13,17 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <utility>
+
+//-----2.项目头文件-----
+#include "room_mapping.h"
 
 namespace {
 
-//-----2.常量定义-----
+//-----3.常量定义-----
 constexpr wchar_t kServerName[] = L"yktepay.lixin.edu.cn";
-constexpr wchar_t kRequestPath[] = L"/ykt/h5/eleresult?sysid=4&roomid=1-518&areaid=0&buildid=11";
+constexpr std::string_view kServerNameText = "yktepay.lixin.edu.cn";
 constexpr wchar_t kConsoleTitle[] = L"立信寝室电量查询 by GJJ";
-constexpr std::string_view kRawRequest =
-    "GET /ykt/h5/eleresult?sysid=4&roomid=1-518&areaid=0&buildid=11 HTTP/1.1\r\n"
-    "Host: yktepay.lixin.edu.cn\r\n\r\n";
-constexpr std::string_view kRoomName = "1-518";
 constexpr std::string_view kElectricityLabel = "剩余电量";
 constexpr std::string_view kElectricityUnit = "度";
 constexpr std::string_view kRedText = "\x1B[31m";
@@ -33,7 +34,70 @@ constexpr std::chrono::seconds kPollingInterval{3};
 constexpr std::size_t kInitialResponseCapacity = 8 * 1024;
 constexpr std::size_t kMaximumResponseSize = 1024 * 1024;
 
-//-----3.WinHTTP资源管理-----
+//-----4.房间选择-----
+struct QueryContext {
+    std::string roomName;
+    std::wstring requestPath;
+    std::string rawRequest;
+};
+
+[[nodiscard]] std::string_view GetResolveErrorMessage(RoomMapping::ResolveError error) noexcept {
+    switch (error) {
+    case RoomMapping::ResolveError::InvalidBuilding:
+        return "新苑楼号必须是1至6";
+    case RoomMapping::ResolveError::InvalidRoomNumber:
+        return "房间号必须是不含前导零的正整数";
+    case RoomMapping::ResolveError::RoomNotFound:
+        return "该楼栋中不存在此房间";
+    case RoomMapping::ResolveError::None:
+        return {};
+    }
+    return {};
+}
+
+[[nodiscard]] bool ReadRoomQuery(RoomMapping::RoomQuery& roomQuery) {
+    while (true) {
+        std::cout << "请输入新苑楼号(1/2/3/4/5/6)：" << std::flush;
+        std::string buildingInput;
+        if (!std::getline(std::cin, buildingInput)) {
+            return false;
+        }
+        if (buildingInput.size() != 1 || buildingInput.front() < '1'
+            || buildingInput.front() > '6') {
+            std::cout << "输入错误: 新苑楼号必须是1至6\n";
+            continue;
+        }
+
+        std::cout << "请输入房间号(例: 101)：" << std::flush;
+        std::string roomInput;
+        if (!std::getline(std::cin, roomInput)) {
+            return false;
+        }
+
+        const auto error = RoomMapping::ResolveRoom(
+            static_cast<std::uint32_t>(buildingInput.front() - '0'), roomInput, roomQuery);
+        if (error == RoomMapping::ResolveError::None) {
+            return true;
+        }
+        std::cout << "输入错误: " << GetResolveErrorMessage(error) << '\n';
+    }
+}
+
+[[nodiscard]] QueryContext CreateQueryContext(const RoomMapping::RoomQuery& roomQuery) {
+    const std::string requestPath = RoomMapping::BuildRequestPath(roomQuery);
+    std::string rawRequest;
+    rawRequest.reserve(requestPath.size() + kServerNameText.size() + 32);
+    rawRequest.append("GET ").append(requestPath).append(" HTTP/1.1\r\nHost: ")
+        .append(kServerNameText).append("\r\n\r\n");
+
+    return {
+        RoomMapping::BuildRoomName(roomQuery),
+        std::wstring(requestPath.begin(), requestPath.end()),
+        std::move(rawRequest)
+    };
+}
+
+//-----5.WinHTTP资源管理-----
 [[noreturn]] void ThrowLastError(const char* operation) {
     const DWORD errorCode = GetLastError();
     throw std::system_error(static_cast<int>(errorCode), std::system_category(), operation);
@@ -68,7 +132,7 @@ private:
     return WinHttpHandle(handle);
 }
 
-//-----4.电量查询-----
+//-----6.电量查询-----
 class ElectricityClient final {
 public:
     ElectricityClient()
@@ -84,11 +148,11 @@ public:
         }
     }
 
-    void Query(std::string& response) const {
+    void Query(std::string& response, const std::wstring& requestPath) const {
         response.clear();
 
         WinHttpHandle request = RequireHandle(
-            WinHttpOpenRequest(connection_.Get(), L"GET", kRequestPath, nullptr,
+            WinHttpOpenRequest(connection_.Get(), L"GET", requestPath.c_str(), nullptr,
                 WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE),
             "WinHttpOpenRequest");
 
@@ -217,7 +281,7 @@ struct ElectricityReading {
     };
 }
 
-//-----5.控制台输出-----
+//-----7.控制台输出-----
 [[nodiscard]] bool EnableConsoleColors() noexcept {
     const HANDLE outputHandle = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD consoleMode = 0;
@@ -276,12 +340,15 @@ void PrintSingleLine(std::string_view content) {
     }
 }
 
-void PrintQuerySuccess(const ElectricityReading& electricity, bool colorsEnabled) {
+void PrintQuerySuccess(
+    const ElectricityReading& electricity,
+    std::string_view roomName,
+    bool colorsEnabled) {
     SYSTEMTIME timestamp;
     GetLocalTime(&timestamp);
 
     PrintLinePrefix(timestamp, "查询成功");
-    std::cout << "寝室: " << kRoomName << " | 剩余电量: [";
+    std::cout << "寝室: " << roomName << " | 剩余电量: [";
     if (colorsEnabled) {
         std::cout << GetElectricityColor(electricity.value);
     }
@@ -293,7 +360,10 @@ void PrintQuerySuccess(const ElectricityReading& electricity, bool colorsEnabled
     std::cout.flush();
 }
 
-void PrintQueryFailure(const std::exception& error, std::string_view response) {
+void PrintQueryFailure(
+    const std::exception& error,
+    std::string_view rawRequest,
+    std::string_view response) {
     SYSTEMTIME timestamp;
     GetLocalTime(&timestamp);
 
@@ -302,7 +372,7 @@ void PrintQueryFailure(const std::exception& error, std::string_view response) {
     std::cout.put('\n');
 
     PrintLinePrefix(timestamp, "原始请求");
-    PrintSingleLine(kRawRequest);
+    PrintSingleLine(rawRequest);
     std::cout.put('\n');
 
     PrintLinePrefix(timestamp, "原始响应");
@@ -318,11 +388,19 @@ void PrintQueryFailure(const std::exception& error, std::string_view response) {
 
 }
 
-//-----6.程序入口-----
+//-----8.程序入口-----
 int main() {
     SetConsoleTitleW(kConsoleTitle);
+    SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
     const bool colorsEnabled = EnableConsoleColors();
+
+    RoomMapping::RoomQuery roomQuery;
+    if (!ReadRoomQuery(roomQuery)) {
+        std::cout << "\n输入已结束\n";
+        return 0;
+    }
+    const QueryContext query = CreateQueryContext(roomQuery);
 
     std::string response;
     response.reserve(kInitialResponseCapacity);
@@ -332,18 +410,18 @@ int main() {
 
         while (true) {
             try {
-                client.Query(response);
-                PrintQuerySuccess(ExtractElectricity(response), colorsEnabled);
+                client.Query(response, query.requestPath);
+                PrintQuerySuccess(ExtractElectricity(response), query.roomName, colorsEnabled);
             }
             catch (const std::exception& error) {
-                PrintQueryFailure(error, response);
+                PrintQueryFailure(error, query.rawRequest, response);
             }
 
             std::this_thread::sleep_for(kPollingInterval);
         }
     }
     catch (const std::exception& error) {
-        PrintQueryFailure(error, response);
+        PrintQueryFailure(error, query.rawRequest, response);
         return 1;
     }
 }

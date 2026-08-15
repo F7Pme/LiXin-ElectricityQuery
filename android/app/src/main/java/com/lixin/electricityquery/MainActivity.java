@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -16,6 +17,9 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -36,11 +40,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends Activity {
     //-----2.常量定义-----
-    private static final URI REQUEST_URI = URI.create(
-        "https://yktepay.lixin.edu.cn/ykt/h5/eleresult?sysid=4&roomid=1-518&areaid=0&buildid=11");
-    private static final String RAW_REQUEST =
-        "GET /ykt/h5/eleresult?sysid=4&roomid=1-518&areaid=0&buildid=11 HTTP/1.1\r\n"
-            + "Host: yktepay.lixin.edu.cn\r\n\r\n";
+    private static final String SERVER_NAME = "yktepay.lixin.edu.cn";
+    private static final String SERVER_ORIGIN = "https://" + SERVER_NAME;
     private static final DateTimeFormatter TIMESTAMP_FORMAT =
         DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
     private static final int CONNECT_TIMEOUT_MILLISECONDS = 5_000;
@@ -69,6 +70,8 @@ public final class MainActivity extends Activity {
     private volatile HttpURLConnection activeConnection;
     private ScrollView outputScrollView;
     private Editable outputText;
+    private QueryTarget activeTarget;
+    private boolean activityStarted;
     private int outputLineCount;
 
     //-----4.界面生命周期-----
@@ -76,6 +79,15 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        TextView buildingPrompt = createPromptLabel("请输入新苑楼号(1/2/3/4/5/6)：");
+        EditText buildingInput = createNumericInput();
+        TextView roomPrompt = createPromptLabel("请输入房间号(例: 101)：");
+        EditText roomInput = createNumericInput();
+
+        Button queryButton = new Button(this);
+        queryButton.setText("开始查询");
+        queryButton.setOnClickListener(view -> configureQuery(buildingInput, roomInput));
 
         TextView outputView = new TextView(this);
         outputView.setTextColor(Color.WHITE);
@@ -93,8 +105,31 @@ public final class MainActivity extends Activity {
             ScrollView.LayoutParams.MATCH_PARENT,
             ScrollView.LayoutParams.WRAP_CONTENT));
 
+        LinearLayout contentView = new LinearLayout(this);
+        contentView.setOrientation(LinearLayout.VERTICAL);
+        contentView.setBackgroundColor(Color.BLACK);
+        contentView.addView(buildingPrompt, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        contentView.addView(buildingInput, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        contentView.addView(roomPrompt, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        contentView.addView(roomInput, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        contentView.addView(queryButton, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT));
+        contentView.addView(outputScrollView, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1.0f));
+
         final int contentPadding = dpToPixels(16);
-        outputScrollView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+        contentView.setOnApplyWindowInsetsListener((view, windowInsets) -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 Insets systemBars = windowInsets.getInsets(WindowInsets.Type.systemBars());
                 view.setPadding(
@@ -113,18 +148,92 @@ public final class MainActivity extends Activity {
             return windowInsets;
         });
 
-        setContentView(outputScrollView);
+        setContentView(contentView);
+    }
+
+    private TextView createPromptLabel(String text) {
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextColor(Color.WHITE);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.0f);
+        label.setTypeface(android.graphics.Typeface.MONOSPACE);
+        return label;
+    }
+
+    private EditText createNumericInput() {
+        EditText input = new EditText(this);
+        input.setTextColor(Color.WHITE);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.0f);
+        input.setTypeface(android.graphics.Typeface.MONOSPACE);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setSingleLine(true);
+        return input;
+    }
+
+    private void configureQuery(EditText buildingInput, EditText roomInput) {
+        String buildingText = buildingInput.getText().toString();
+        if (buildingText.length() != 1
+            || buildingText.charAt(0) < '1'
+            || buildingText.charAt(0) > '6') {
+            buildingInput.setError("新苑楼号必须是1至6");
+            return;
+        }
+
+        String roomText = roomInput.getText().toString();
+        String requestPath;
+        try {
+            requestPath = createRequestPath(buildingText.charAt(0) - '0', roomText);
+        }
+        catch (IllegalArgumentException error) {
+            roomInput.setError(error.getMessage());
+            return;
+        }
+
+        buildingInput.setError(null);
+        roomInput.setError(null);
+        QueryTarget target = new QueryTarget(
+            URI.create(SERVER_ORIGIN + requestPath),
+            "GET " + requestPath + " HTTP/1.1\r\nHost: " + SERVER_NAME + "\r\n\r\n",
+            buildingText + '-' + roomText);
+        activeTarget = target;
+        outputText.clear();
+        outputLineCount = 0;
+        if (activityStarted) {
+            startPolling(target);
+        }
     }
 
     @Override
     protected void onStart() {
         super.onStart();
-        final int generation = pollingGeneration.incrementAndGet();
-        pollingTask = queryExecutor.submit(() -> pollElectricity(generation));
+        activityStarted = true;
+        QueryTarget target = activeTarget;
+        if (target != null) {
+            startPolling(target);
+        }
     }
 
     @Override
     protected void onStop() {
+        activityStarted = false;
+        stopPolling();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
+        queryExecutor.shutdownNow();
+        super.onDestroy();
+    }
+
+    private void startPolling(QueryTarget target) {
+        stopPolling();
+        final int generation = pollingGeneration.incrementAndGet();
+        pollingTask = queryExecutor.submit(() -> pollElectricity(generation, target));
+    }
+
+    private void stopPolling() {
         pollingGeneration.incrementAndGet();
         HttpURLConnection connection = activeConnection;
         if (connection != null) {
@@ -133,39 +242,35 @@ public final class MainActivity extends Activity {
         Future<?> task = pollingTask;
         if (task != null) {
             task.cancel(true);
+            pollingTask = null;
         }
-        super.onStop();
-    }
-
-    @Override
-    protected void onDestroy() {
-        queryExecutor.shutdownNow();
-        super.onDestroy();
     }
 
     //-----5.串行轮询-----
-    private void pollElectricity(int generation) {
+    private void pollElectricity(int generation, QueryTarget target) {
         while (pollingGeneration.get() == generation && !Thread.currentThread().isInterrupted()) {
             String rawResponse = "";
             try {
-                rawResponse = queryElectricity();
+                rawResponse = queryElectricity(target.requestUri);
                 String electricityText = extractElectricity(rawResponse);
                 double electricity = Double.parseDouble(electricityText);
                 if (!Double.isFinite(electricity)) {
                     throw new IllegalArgumentException("剩余电量数值无效");
                 }
                 if (pollingGeneration.get() == generation) {
-                    appendQuerySuccess(electricityText, electricity);
+                    appendQuerySuccess(
+                        target.roomName, electricityText, electricity, generation);
                 }
             }
             catch (QueryException error) {
                 if (pollingGeneration.get() == generation) {
-                    appendQueryFailure(error, error.rawResponse);
+                    appendQueryFailure(
+                        error, target.rawRequest, error.rawResponse, generation);
                 }
             }
             catch (Exception error) {
                 if (pollingGeneration.get() == generation) {
-                    appendQueryFailure(error, rawResponse);
+                    appendQueryFailure(error, target.rawRequest, rawResponse, generation);
                 }
             }
 
@@ -182,11 +287,11 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private String queryElectricity() throws QueryException {
+    private String queryElectricity(URI requestUri) throws QueryException {
         responseBuffer.setLength(0);
         try {
             HttpURLConnection connection =
-                (HttpURLConnection) REQUEST_URI.toURL().openConnection();
+                (HttpURLConnection) requestUri.toURL().openConnection();
             activeConnection = connection;
             connection.setConnectTimeout(CONNECT_TIMEOUT_MILLISECONDS);
             connection.setReadTimeout(READ_TIMEOUT_MILLISECONDS);
@@ -231,10 +336,14 @@ public final class MainActivity extends Activity {
     }
 
     //-----6.终端输出-----
-    private void appendQuerySuccess(String electricityText, double electricity) {
+    private void appendQuerySuccess(
+        String roomName,
+        String electricityText,
+        double electricity,
+        int generation) {
         SpannableStringBuilder line = new SpannableStringBuilder();
         line.append(createLinePrefix("查询成功"));
-        line.append("寝室: 1-518 | 剩余电量: [");
+        line.append("寝室: ").append(roomName).append(" | 剩余电量: [");
         int valueBegin = line.length();
         line.append(electricityText);
         line.setSpan(
@@ -243,21 +352,25 @@ public final class MainActivity extends Activity {
             line.length(),
             Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         line.append(" 度]");
-        appendOutput(line, 1);
+        appendOutput(line, 1, generation);
     }
 
-    private void appendQueryFailure(Exception error, String rawResponse) {
+    private void appendQueryFailure(
+        Exception error,
+        String rawRequest,
+        String rawResponse,
+        int generation) {
         String message = error.getMessage();
         if (message == null || message.isEmpty()) {
             message = error.getClass().getSimpleName();
         }
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMAT);
         StringBuilder lines = new StringBuilder(
-            RAW_REQUEST.length() + rawResponse.length() + message.length() + 192);
+            rawRequest.length() + rawResponse.length() + message.length() + 192);
         lines.append(createLinePrefix(timestamp, "查询失败"));
         appendSingleLine(lines, message);
         lines.append('\n').append(createLinePrefix(timestamp, "原始请求"));
-        appendSingleLine(lines, RAW_REQUEST);
+        appendSingleLine(lines, rawRequest);
         lines.append('\n').append(createLinePrefix(timestamp, "原始响应"));
         if (rawResponse.isEmpty()) {
             lines.append("未收到响应");
@@ -265,11 +378,14 @@ public final class MainActivity extends Activity {
         else {
             appendSingleLine(lines, rawResponse);
         }
-        appendOutput(lines, 3);
+        appendOutput(lines, 3, generation);
     }
 
-    private void appendOutput(CharSequence lines, int lineCount) {
+    private void appendOutput(CharSequence lines, int lineCount, int generation) {
         mainHandler.post(() -> {
+            if (pollingGeneration.get() != generation) {
+                return;
+            }
             int linesToRemove = outputLineCount + lineCount - MAXIMUM_OUTPUT_LINES;
             while (linesToRemove > 0) {
                 int firstLineEnd = indexOf(outputText, '\n');
@@ -350,6 +466,18 @@ public final class MainActivity extends Activity {
     }
 
     //-----7.数据类型-----
+    private static final class QueryTarget {
+        private final URI requestUri;
+        private final String rawRequest;
+        private final String roomName;
+
+        private QueryTarget(URI requestUri, String rawRequest, String roomName) {
+            this.requestUri = requestUri;
+            this.rawRequest = rawRequest;
+            this.roomName = roomName;
+        }
+    }
+
     private static final class QueryException extends Exception {
         private final String rawResponse;
 
@@ -364,5 +492,6 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private static native String createRequestPath(int buildingNumber, String roomNumber);
     private static native String extractElectricity(String response);
 }

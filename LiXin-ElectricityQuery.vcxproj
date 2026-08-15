@@ -99,6 +99,9 @@
     <ClCompile Include="main.cpp" />
     <None Include="main-android.cpp" />
   </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="room_mapping.h" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="GenerateCompileCommands" AfterTargets="ClCompile" Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec Command="powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(ProjectDir).vscode\generate_compile_commands.ps1&quot; -ProjectDirectory &quot;$(ProjectDir).&quot; -IntermediateDirectory &quot;$(ProjectDir)$(IntDir).&quot; -CompilerPath &quot;$(VCToolsInstallDir)bin\Hostx64\x64\cl.exe&quot; -OutputPath &quot;$(ProjectDir)$(IntDir)compile_commands.json&quot;" />
