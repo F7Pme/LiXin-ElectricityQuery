@@ -1,0 +1,45 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build active configuration",
+            "type": "process",
+            "command": "E:/Microsoft Visual Studio/18/Community/MSBuild/Current/Bin/amd64/MSBuild.exe",
+            "args": [
+                "${workspaceFolder}/LiXin-ElectricityQuery.vcxproj",
+                "/m",
+                "/nologo",
+                "/verbosity:minimal",
+                "/property:GenerateFullPaths=true",
+                "/target:${input:buildTarget}",
+                "/property:Configuration=${input:buildConfiguration}",
+                "/property:Platform=x64",
+                "/consoleloggerparameters:Summary;ForceNoAlign"
+            ],
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "presentation": {
+                "panel": "dedicated",
+                "showReuseMessage": false,
+                "clear": true
+            }
+        }
+    ],
+    "inputs": [
+        {
+            "id": "buildConfiguration",
+            "type": "command",
+            "command": "cpptools.activeConfigCustomVariable",
+            "args": "buildConfiguration"
+        },
+        {
+            "id": "buildTarget",
+            "type": "command",
+            "command": "cpptools.activeConfigCustomVariable",
+            "args": "buildTarget"
+        }
+    ]
+}

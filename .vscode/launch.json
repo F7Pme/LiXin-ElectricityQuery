@@ -1,0 +1,22 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Launch active configuration",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/${input:outputDirectory}/LiXin-ElectricityQuery.exe",
+            "cwd": "${workspaceFolder}",
+            "console": "externalTerminal",
+            "preLaunchTask": "Build active configuration"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "outputDirectory",
+            "type": "command",
+            "command": "cpptools.activeConfigCustomVariable",
+            "args": "outputDirectory"
+        }
+    ]
+}

@@ -1,0 +1,9 @@
+{
+    "files.associations": {
+        "*.vcxproj": "xml",
+        "*.props": "xml",
+        "*.targets": "xml"
+    },
+    "files.eol": "\n",
+    "C_Cpp.errorSquiggles": "enabled"
+}

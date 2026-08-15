@@ -1,0 +1,137 @@
+{
+    "env": {
+        "commonIncludePath": [
+            "${workspaceFolder}"
+        ],
+        "commonBrowsePath": [
+            "${workspaceFolder}"
+        ],
+        "commonDefines": [
+            "WIN32_LEAN_AND_MEAN",
+            "NOMINMAX",
+            "_WIN32_WINNT=0x0A00",
+            "UNICODE",
+            "_UNICODE"
+        ],
+        "commonCompilerArgs": [
+            "/utf-8",
+            "/Zc:preprocessor"
+        ]
+    },
+    "configurations": [
+        {
+            "name": "FastBuild",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "${commonDefines}",
+                "_DEBUG"
+            ],
+            "compilerArgs": [
+                "${commonCompilerArgs}"
+            ],
+            "compileCommands": [
+                "${workspaceFolder}/x64/FastBuild/compile_commands.json"
+            ],
+            "intelliSenseMode": "windows-msvc-x64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/fastbuild-version",
+                "buildConfiguration": "FastBuild",
+                "buildTarget": "Build"
+            }
+        },
+        {
+            "name": "FastBuild (全量重新编译)",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "${commonDefines}",
+                "_DEBUG"
+            ],
+            "compilerArgs": [
+                "${commonCompilerArgs}"
+            ],
+            "compileCommands": [
+                "${workspaceFolder}/x64/FastBuild/compile_commands.json"
+            ],
+            "intelliSenseMode": "windows-msvc-x64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/fastbuild-version",
+                "buildConfiguration": "FastBuild",
+                "buildTarget": "Rebuild"
+            }
+        },
+        {
+            "name": "Production",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "${commonDefines}",
+                "NDEBUG"
+            ],
+            "compilerArgs": [
+                "${commonCompilerArgs}"
+            ],
+            "compileCommands": [
+                "${workspaceFolder}/x64/Production/compile_commands.json"
+            ],
+            "intelliSenseMode": "windows-msvc-x64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/production-version",
+                "buildConfiguration": "Production",
+                "buildTarget": "Build"
+            }
+        },
+        {
+            "name": "Production (全量重新编译)",
+            "includePath": [
+                "${commonIncludePath}"
+            ],
+            "browse": {
+                "path": [
+                    "${commonBrowsePath}"
+                ]
+            },
+            "defines": [
+                "${commonDefines}",
+                "NDEBUG"
+            ],
+            "compilerArgs": [
+                "${commonCompilerArgs}"
+            ],
+            "compileCommands": [
+                "${workspaceFolder}/x64/Production/compile_commands.json"
+            ],
+            "intelliSenseMode": "windows-msvc-x64",
+            "cppStandard": "c++20",
+            "customConfigurationVariables": {
+                "outputDirectory": "dist/production-version",
+                "buildConfiguration": "Production",
+                "buildTarget": "Rebuild"
+            }
+        }
+    ],
+    "version": 4,
+    "enableConfigurationSquiggles": true
+}
